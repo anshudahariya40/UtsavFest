@@ -17,7 +17,10 @@ const { createEventContentStore } = require('../Model/event-content');
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
-const port = 3000;
+const port = Number(process.env.PORT || 3000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+	throw new Error('PORT must be an integer between 1 and 65535.');
+}
 const viewFolder = path.join(__dirname, '..', 'View');
 let emailTransporter = null;
 let mailgunClient = null;
@@ -698,6 +701,14 @@ async function sendOtpEmail(email, otp) {
 async function handleRequest(request, response) {
 	runRequestMiddleware(request, response, async () => {
 		const pathname = new URL(request.url, `http://${request.headers.host}`).pathname;
+		if (request.method === 'GET' && pathname === '/healthz') {
+			const isDatabaseReady = mongoose.connection.readyState === 1;
+			sendJson(response, isDatabaseReady ? 200 : 503, {
+				status: isDatabaseReady ? 'ok' : 'unavailable'
+			});
+			return;
+		}
+
 		const sessionUser = getSessionUser(request);
 		if (sessionUser?.role === 'faculty' && pathname !== '/logout' && !/\.(css|js|png|jpe?g|webp|svg|ico|woff2?)$/i.test(pathname)) {
 			try {
@@ -1630,7 +1641,7 @@ function startServer(portToUse) {
 		process.exit(1);
 	});
 
-	currentServer.listen(portToUse, () => {
+	currentServer.listen(portToUse, '0.0.0.0', () => {
 		console.log(`Server started: http://localhost:${portToUse}`);
 	});
 }
@@ -1649,6 +1660,9 @@ if (require.main === module) {
 		.then(() => startServer(port))
 		.catch((error) => {
 			console.error('Startup database initialization failed:', error.message);
+			if (process.env.NODE_ENV === 'production') {
+				process.exit(1);
+			}
 			startServer(port);
 		});
 }

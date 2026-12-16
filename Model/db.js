@@ -17,6 +17,10 @@ async function connectDB() {
         console.log('MongoDB connected successfully.');
         return mongoose;
     } catch (error) {
+        if (process.env.NODE_ENV === 'production') {
+            console.error('MongoDB connection failed in production.', error.message);
+            throw error;
+        }
         console.error('MongoDB connection failed. Falling back to in-memory storage.', error.message);
         return null;
     }

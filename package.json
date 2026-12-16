@@ -11,6 +11,7 @@
     "test:participation": "node --test Controller/participation.test.js",
     "test:participation-excel": "node --test Controller/participation-excel.test.js",
     "test:event-content": "node --test Controller/event-content.test.js Controller/event-report-ui.test.js Controller/winners-ui.test.js",
+    "test:deployment": "node --test Controller/deployment-health.test.js",
     "test:load": "node scripts/load-test.js",
     "db:migrate-participations": "node scripts/migrate-participations.js"
   },
