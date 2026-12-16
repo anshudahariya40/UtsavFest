@@ -1,4 +1,33 @@
 (() => {
+    async function refreshCoordinatorStats() {
+        try {
+            const response = await fetch('/coordinator/dashboard-stats', { cache: 'no-store' });
+            const result = await response.json();
+            if (!response.ok || !result.success) return;
+
+            const setText = (id, value) => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = String(value);
+            };
+            setText('coordinator-total-events', result.totalEvents);
+            setText('coordinator-upcoming-events', result.upcoming);
+            setText('coordinator-completed-events', result.completed);
+            setText('coordinator-upcoming-legend', result.upcoming);
+            setText('coordinator-completed-legend', result.completed);
+
+            const pie = document.querySelector('.coordinator-pie-chart');
+            if (pie) {
+                const degrees = result.totalEvents ? Math.round((result.upcoming / result.totalEvents) * 360) : 360;
+                pie.style.setProperty('--pie-upcoming', `${degrees}deg`);
+                pie.setAttribute('aria-label', `${result.upcoming} upcoming and ${result.completed} completed events`);
+                pie.querySelector('strong')?.replaceChildren(document.createTextNode(String(result.totalEvents)));
+            }
+        } catch (_) {}
+    }
+    window.refreshCoordinatorStats = refreshCoordinatorStats;
+    refreshCoordinatorStats();
+    window.setInterval(refreshCoordinatorStats, 30000);
+
     const options = document.getElementById('coordinator-event-options');
     if (!options) return;
     const events = JSON.parse(options.dataset.events);
@@ -59,6 +88,9 @@
         status.classList.remove('error', 'success');
         addDialog.showModal();
     });
+    document.getElementById('sidebar-open-add-participant')?.addEventListener('click', () => {
+        document.getElementById('open-add-participant').click();
+    });
     document.getElementById('close-add-participant').addEventListener('click', () => addDialog.close());
     document.getElementById('close-view-participants').addEventListener('click', () => viewDialog.close());
     viewDialog.addEventListener('close', () => listRequest?.abort());
@@ -67,6 +99,9 @@
         if (viewEvent.value) loadParticipants();
         else clearList();
         if (!events.length) listStatus.textContent = 'Create an event first to view participants.';
+    });
+    document.getElementById('sidebar-open-view-participants')?.addEventListener('click', () => {
+        document.getElementById('open-view-participants').click();
     });
 
     form.addEventListener('submit', async event => {
@@ -85,6 +120,7 @@
             status.textContent = `${student.studentName} (${student.enrollmentNumber || student.mobileNumber}) has been added to ${student.eventName}.`;
             status.classList.add('success');
             identifier.value = '';
+            refreshCoordinatorStats();
         } catch (error) {
             status.textContent = error.message || 'Unable to add participant.';
             status.classList.add('error');
@@ -154,6 +190,7 @@
             const result = await response.json();
             if (!response.ok) throw new Error(result.message || 'Unable to save winners.');
             if (loadedEventId === eventId) winnerStatus.textContent = 'Winners saved. They will appear in the event and participation reports.';
+            refreshCoordinatorStats();
         } catch (error) {
             if (loadedEventId === eventId) winnerStatus.textContent = error.message || 'Unable to save winners.';
         } finally { controls.forEach(control => { control.disabled = false; }); }

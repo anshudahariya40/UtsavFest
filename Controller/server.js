@@ -13,6 +13,7 @@ const { importParticipants } = require('./participation-import');
 const { createPasswordResetService } = require('./password-reset');
 const { sendPasswordOtp } = require('./httpsms');
 const { connectDB, mongoose } = require('../Model/db');
+const { createEventContentStore } = require('../Model/event-content');
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
@@ -537,7 +538,7 @@ async function renderDashboard(response, user) {
 		}))
 		: [];
 	const coordinatorEvents = isEventCoordinator(user)
-		? festivalModel.getFestivals()
+		? festivalModel.getFestivals().filter(event => event.createdBy && [user.id, user.email].filter(Boolean).includes(event.createdBy))
 		: [];
 	const studentFormResults = user.role === 'student'
 		? customFormSubmissions
@@ -728,6 +729,7 @@ const eventContentHandler = require('./event-content').createEventContentHandler
 	validSession: isValidSessionUser,
 	allowedOrigin: hasAllowedOrigin
 });
+const eventContentStore = createEventContentStore();
 
 function handleAuthorizedRequest(request, response) {
 	const requestUrl = new URL(request.url, `http://${request.headers.host}`);
@@ -739,6 +741,45 @@ function handleAuthorizedRequest(request, response) {
 			response.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
 			response.end(JSON.stringify({ message: 'Unable to load or save event content. Please try again.' }));
 		});
+		return;
+	}
+
+	if (request.method === 'GET' && requestUrl.pathname === '/coordinator/dashboard-stats') {
+		const send = (status, result) => {
+			response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+			response.end(JSON.stringify(result));
+		};
+		if (!hasValidSession || !isEventCoordinator(sessionUser)) {
+			send(403, { success: false, message: 'Only event coordinators can view dashboard statistics.' });
+			return;
+		}
+		const ownedEvents = festivalModel.getFestivals().filter(event =>
+			event.createdBy && [sessionUser.id, sessionUser.email].filter(Boolean).includes(event.createdBy));
+		Promise.all(ownedEvents.map(async event => {
+			const [participants, winners] = await Promise.all([
+				festivalModel.getParticipationsForEvent(event),
+				eventContentStore.getWinners(event.id)
+			]);
+			return { event, participants: participants.length, winners: winners.length };
+		})).then(rows => {
+			const today = new Date();
+			today.setHours(0, 0, 0, 0);
+			const upcoming = rows.filter(row => {
+				const date = new Date(row.event.dateISO || row.event.date || '');
+				return !Number.isNaN(date.getTime()) && date.getTime() >= today.getTime();
+			}).length;
+			const completed = rows.length - upcoming;
+			const participants = rows.reduce((sum, row) => sum + row.participants, 0);
+			const winners = rows.reduce((sum, row) => sum + row.winners, 0);
+			send(200, {
+				success: true,
+				totalEvents: rows.length,
+				upcoming,
+				completed,
+				participants,
+				winners
+			});
+		}).catch(() => send(500, { success: false, message: 'Unable to load dashboard statistics.' }));
 		return;
 	}
 

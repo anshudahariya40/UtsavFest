@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><%= title %> | UtsavFest</title>
     <link rel="stylesheet" href="/event-content.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="/event-content.js" defer></script>
 </head>
 <body>
-    <header class="content-nav"><a class="content-brand" href="<%= back %>">UtsavFest</a><a href="<%= back %>">&larr; Back to dashboard</a></header>
+    <header class="content-nav"><a class="content-brand" href="<%= back %>">UtsavFest</a><a class="back-dashboard" href="<%= back %>"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to dashboard</a></header>
     <main id="event-content" data-events="<%= JSON.stringify(events) %>" data-mode="<%= reports ? 'reports' : uploading ? 'upload' : 'gallery' %>">
         <section class="content-hero">
             <p class="eyebrow"><%= reports ? 'Event documentation' : 'Campus memories' %></p>
@@ -33,7 +34,13 @@
             <form id="report-form">
                 <label>Report title<input id="report-title" maxlength="150" required placeholder="Give your event report a title"></label>
                 <label>Event report<textarea id="report-body" maxlength="30000" rows="14" required placeholder="Describe the event, activities, highlights, attendance, and outcomes."></textarea></label>
-                <div class="form-footer"><span id="report-length">0 / 30,000 characters</span><button id="report-save" type="submit">Save Report</button></div>
+                <div class="form-footer">
+                    <span id="report-length">0 / 30,000 characters</span>
+                    <div class="report-actions">
+                        <button class="delete-report-button" id="report-delete" type="button" hidden><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Report</button>
+                        <button id="report-save" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save Report</button>
+                    </div>
+                </div>
             </form>
         </section>
         <% } else { %>

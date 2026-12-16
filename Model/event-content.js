@@ -56,6 +56,9 @@ function createEventContentStore(root = path.join(__dirname, '..', 'data', 'even
         },
         getReport(eventId) { return readJson(path.join(directory(eventId), 'report.json'), null); },
         getWinners(eventId) { return readJson(path.join(directory(eventId), 'winners.json'), []); },
+        async deleteReport(eventId) {
+            await fs.rm(path.join(directory(eventId), 'report.json'), { force: true });
+        },
         async saveWinners(eventId, winners) {
             await writeJson(path.join(directory(eventId), 'winners.json'), winners);
             return winners;

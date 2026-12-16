@@ -12,6 +12,39 @@
         :root { color-scheme: light; --ink: #17233c; --muted: #5a6476; --line: #dde4ee; --paper: #fff; --field: #f7f8fb; --coral: #e85d75; --navy: #17233c; --gold: #f4b942; --green: #17233c; }
         body.event-editor { background: #f5f7fa; color: var(--ink); min-height: 100vh; }
         .event-editor nav { background: var(--navy); }
+        .event-editor .event-editor-nav-actions {
+            align-items: center;
+            display: flex;
+            gap: 12px;
+        }
+        .event-editor .event-editor-nav-actions a {
+            align-items: center;
+            border-radius: 8px;
+            display: inline-flex;
+            font-size: 0.86rem;
+            font-weight: 700;
+            gap: 8px;
+            justify-content: center;
+            min-height: 40px;
+            padding: 0 14px;
+            text-decoration: none;
+        }
+        .event-editor .event-editor-dashboard-link {
+            background: var(--gold);
+            color: #17233c !important;
+        }
+        .event-editor .event-editor-dashboard-link:hover {
+            background: #ffd36a;
+        }
+        .event-editor .event-editor-logout-link {
+            background: rgba(232, 93, 117, 0.12);
+            border: 1px solid rgba(232, 93, 117, 0.55);
+            color: #ffb4c0 !important;
+        }
+        .event-editor .event-editor-logout-link:hover {
+            background: var(--coral);
+            color: #fff !important;
+        }
         .editor-shell { margin: 0 auto; max-width: 1120px; padding: 44px 28px 72px; }
         .editor-topline { align-items: center; color: var(--muted); display: flex; font-size: .9rem; gap: 10px; margin-bottom: 30px; }
         .editor-topline a { color: var(--navy); font-weight: 700; text-decoration: none; }
@@ -55,12 +88,25 @@
         .form-status.error { color: #b42332; }
         @media (max-width: 760px) { .editor-shell { padding: 32px 18px 52px; } .editor-layout { grid-template-columns: 1fr; } .event-preview { grid-row: 1; } .preview-cover { height: 180px; } }
         @media (max-width: 520px) { .editor-heading h1 { font-size: 1.9rem; } .editor-form-panel { padding: 22px 18px; } .event-fields { grid-template-columns: 1fr; } .event-field-wide { grid-column: auto; } .editor-actions { align-items: stretch; flex-direction: column; } .submit-event { width: 100%; } }
+        @media (max-width: 600px) {
+            .event-editor .event-editor-nav-actions {
+                gap: 8px;
+                margin-left: auto;
+            }
+            .event-editor .event-editor-nav-actions a {
+                min-height: 38px;
+                padding: 0 10px;
+            }
+        }
     </style>
 </head>
 <body class="event-editor">
     <nav>
         <a class="logo" href="/fest.html"><img src="/image.png" alt="UtsavFest logo"><span>UtsavFest</span></a>
-        <div class="nav-actions"><a href="/">Dashboard</a><a href="/logout">Log out</a></div>
+        <div class="nav-actions event-editor-nav-actions">
+            <a class="event-editor-dashboard-link" href="/"><i class="fa-solid fa-table-columns" aria-hidden="true"></i> Dashboard</a>
+            <a class="event-editor-logout-link" href="/logout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Log out</a>
+        </div>
     </nav>
 
     <main class="editor-shell">
@@ -236,7 +282,8 @@
                 document.querySelector('#preview-date').textContent = 'Date will appear here';
                 document.querySelector('#preview-location').textContent = 'Venue will appear here';
                 statusMessage.textContent = 'Event created successfully. It is now available to the community.';
-                window.alert('Event created successfully!');
+                submitButton.textContent = 'Event created — redirecting...';
+                window.location.replace('/');
             } catch (error) {
                 statusMessage.textContent = error.message || 'Something went wrong. Please try again.';
                 statusMessage.classList.add('error');

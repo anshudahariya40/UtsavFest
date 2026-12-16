@@ -43,6 +43,10 @@ test('coordinator saves winners and admin reports show the chosen rankings', asy
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://**/*', route => route.abort());
     const base = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(base);
+    const reportLink = page.getByRole('link', { name: 'Write Report' });
+    assert.equal(await reportLink.isVisible(), true);
+    assert.equal(await reportLink.getAttribute('href'), '/event-reports');
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 950 });
         await page.goto(base);

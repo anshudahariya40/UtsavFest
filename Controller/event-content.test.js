@@ -33,6 +33,7 @@ test('event photo and report HTTP workflow persists records and enforces roles a
     const base = `http://127.0.0.1:${server.address().port}`;
     const get = (route, role) => fetch(base + route, { redirect: 'manual', headers: role ? { 'x-test-role': role } : {} });
     const post = (route, data, role = 'event-coordinator', origin = 'http://localhost') => fetch(base + route, { method: 'POST', headers: { 'x-test-role': role, 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(data) });
+    const deleteReport = (route, role = 'event-coordinator') => fetch(base + route, { method: 'DELETE', headers: { 'x-test-role': role } });
     assert.equal((await get('/event-photos')).status, 302);
     assert.equal((await get('/event-content/photos?eventId=first')).status, 401);
     assert.equal((await post('/event-content/photos?eventId=first', photo, 'student')).status, 403);
@@ -111,23 +112,29 @@ test('event photo and report HTTP workflow persists records and enforces roles a
     assert.equal(bundle.headers.get('content-type'), 'application/zip');
     assert.match(bundle.headers.get('content-disposition'), /Music-report.zip/);
     const zip = await JSZip.loadAsync(await bundle.arrayBuffer());
-    const text = await zip.file('report.txt').async('string');
-    assert.match(text, /Updated report/);
-    assert.match(text, /Event winners\n1\. Student Two \(EN002\)/);
-    assert.ok(!text.includes('Student One'), 'Updated winner selections replace old winners');
-    assert.match(text, /Fest: Campus Fest\nEvent: Music/);
-    assert.match(text, /<script>plain text only<\/script>/);
+    const reportPdfEntry = zip.file(/-report\.pdf$/)[0];
+    assert.ok(reportPdfEntry);
+    const reportPdf = await reportPdfEntry.async('nodebuffer');
+    assert.equal(reportPdf.subarray(0, 4).toString('ascii'), '%PDF');
+    assert.equal(zip.file('report.txt'), null);
     const photos = Object.values(zip.files).filter(file => !file.dir && file.name.startsWith('photos/'));
     assert.equal(photos.length, 2);
     for (const entry of photos) {
         assert.ok(!entry.name.includes('other-event'));
         assert.deepEqual(await entry.async('nodebuffer'), Buffer.from(PNG, 'base64'));
     }
+    assert.equal((await deleteReport('/event-content/report?eventId=second')).status, 403);
+    assert.equal((await deleteReport('/event-content/report?eventId=first')).status, 200);
+    assert.equal(await store.getReport('first'), null);
+    assert.equal((await get('/event-content/report.zip?eventId=first', 'admin')).status, 404);
     events.push({ id: 'report-only', name: 'Report only', createdBy: 'coordinator' });
     await store.saveReport('report-only', 'coordinator', { title: 'No album yet', body: 'Written report without photos.' });
     const reportOnly = await get('/event-content/report.zip?eventId=report-only', 'admin');
     assert.equal(reportOnly.status, 200);
     const reportZip = await JSZip.loadAsync(await reportOnly.arrayBuffer());
-    assert.match(await reportZip.file('report.txt').async('string'), /Written report without photos/);
+    const reportOnlyPdfEntry = reportZip.file(/-report\.pdf$/)[0];
+    assert.ok(reportOnlyPdfEntry);
+    const reportOnlyPdf = await reportOnlyPdfEntry.async('nodebuffer');
+    assert.equal(reportOnlyPdf.subarray(0, 4).toString('ascii'), '%PDF');
     assert.match(await reportZip.file('photos/README.txt').async('string'), /No photos/);
 });

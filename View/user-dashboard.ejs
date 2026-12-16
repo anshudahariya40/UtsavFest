@@ -1,3 +1,13 @@
+<%
+const coordinatorEventList = Array.isArray(coordinatorEvents) ? coordinatorEvents : [];
+const coordinatorToday = new Date();
+const coordinatorUpcomingCount = coordinatorEventList.filter((event) => {
+    const date = new Date(event.dateISO || event.date || '');
+    return !Number.isNaN(date.getTime()) && date.getTime() >= new Date(coordinatorToday.toDateString()).getTime();
+}).length;
+const coordinatorCompletedCount = Math.max(0, coordinatorEventList.length - coordinatorUpcomingCount);
+const coordinatorPieUpcoming = coordinatorEventList.length ? Math.round((coordinatorUpcomingCount / coordinatorEventList.length) * 360) : 360;
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,17 +37,116 @@
         </div>
     </nav>
 
+    <% if (isEventCoordinator) { %>
+    <aside class="coordinator-sidebar" aria-label="Event coordinator navigation">
+        <div class="coordinator-sidebar-brand">
+            <span class="coordinator-sidebar-logo"><i class="fa-solid fa-calendar-check"></i></span>
+            <div><strong>Coordinator</strong><small>Event workspace</small></div>
+        </div>
+        <nav class="coordinator-sidebar-nav" aria-label="Coordinator actions">
+            <a class="coordinator-sidebar-link active" href="#coordinator-overview"><i class="fa-solid fa-chart-pie"></i><span>Overview</span></a>
+            <a class="coordinator-sidebar-link" href="/event-coordinator/add-event"><i class="fa-solid fa-calendar-plus"></i><span>Add Event</span></a>
+            <button class="coordinator-sidebar-link" id="sidebar-open-add-participant" type="button"><i class="fa-solid fa-user-plus"></i><span>Add Participant</span></button>
+            <button class="coordinator-sidebar-link" id="sidebar-open-view-participants" type="button"><i class="fa-solid fa-users-viewfinder"></i><span>Participants &amp; Winners</span></button>
+            <a class="coordinator-sidebar-link" href="/event-reports"><i class="fa-solid fa-file-lines"></i><span>Event Reports</span></a>
+            <a class="coordinator-sidebar-link" href="/event-photos?mode=upload"><i class="fa-solid fa-images"></i><span>Upload Images</span></a>
+            <a class="coordinator-sidebar-link" href="/#upcoming-events"><i class="fa-solid fa-list-ul"></i><span>Manage Events</span></a>
+        </nav>
+        <div class="coordinator-sidebar-footer">
+            <div class="coordinator-sidebar-profile">
+                <span><i class="fa-solid fa-user"></i></span>
+                <div><strong><%= user.name || 'Event Coordinator' %></strong><small><%= user.collegeName || 'Coordinator account' %></small></div>
+            </div>
+            <a class="coordinator-sidebar-link logout-link" href="/logout"><i class="fa-solid fa-right-from-bracket"></i><span>Log out</span></a>
+        </div>
+    </aside>
+    <% } %>
+
     <main class="dashboard-layout">
         <section class="dashboard-hero">
             <div class="dashboard-heading">
                 <p class="dashboard-kicker"><i class="fa-solid fa-sparkles"></i> <%= isEventCoordinator ? 'Event coordinator' : user.role %> account</p>
                 <h1>Welcome, <%= user.name || user.studentName || user.teacherName %>.</h1>
-                <p>Keep your celebrations organized and discover your next unforgettable event.</p>
+                <p><%= isEventCoordinator ? 'Manage events, participants, reports, and winners from one focused workspace.' : 'Keep your celebrations organized and discover your next unforgettable event.' %></p>
             </div>
             <div class="dashboard-hero-mark"><i class="fa-solid fa-fire-flame-curved"></i></div>
         </section>
 
+        <% if (isEventCoordinator) { %>
+        <section class="coordinator-overview" id="coordinator-overview" aria-label="Event coordinator overview">
+            <div class="coordinator-stat-grid">
+                <article class="coordinator-stat-card">
+                    <span class="coordinator-stat-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                    <div><strong id="coordinator-total-events"><%= coordinatorEventList.length %></strong><small>Total events</small></div>
+                    <span class="coordinator-stat-trend">Managed</span>
+                </article>
+                <article class="coordinator-stat-card">
+                    <span class="coordinator-stat-icon coordinator-stat-icon-mint"><i class="fa-solid fa-calendar-check"></i></span>
+                    <div><strong id="coordinator-upcoming-events"><%= coordinatorUpcomingCount %></strong><small>Upcoming</small></div>
+                    <span class="coordinator-stat-trend">Scheduled</span>
+                </article>
+                <article class="coordinator-stat-card">
+                    <span class="coordinator-stat-icon coordinator-stat-icon-coral"><i class="fa-solid fa-flag-checkered"></i></span>
+                    <div><strong id="coordinator-completed-events"><%= coordinatorCompletedCount %></strong><small>Completed</small></div>
+                    <span class="coordinator-stat-trend">Past events</span>
+                </article>
+            </div>
+            <article class="coordinator-chart-card">
+                <div class="coordinator-chart-heading">
+                    <div><p class="dashboard-label">Event distribution</p><h2>Schedule overview</h2></div>
+                    <span><%= coordinatorEventList.length %> total</span>
+                </div>
+                <div class="coordinator-chart-content">
+                    <div class="coordinator-pie-chart" style="--pie-upcoming:<%= coordinatorPieUpcoming %>deg" role="img" aria-label="<%= coordinatorUpcomingCount %> upcoming and <%= coordinatorCompletedCount %> completed events">
+                        <div><strong><%= coordinatorEventList.length %></strong><small>Events</small></div>
+                    </div>
+                    <div class="coordinator-chart-legend">
+                        <p><span class="legend-dot legend-upcoming"></span><strong>Upcoming</strong><em id="coordinator-upcoming-legend"><%= coordinatorUpcomingCount %></em></p>
+                        <p><span class="legend-dot legend-completed"></span><strong>Completed</strong><em id="coordinator-completed-legend"><%= coordinatorCompletedCount %></em></p>
+                    </div>
+                </div>
+            </article>
+        </section>
+        <% } %>
+
+        <% if (isEventCoordinator) { %>
+        <section class="coordinator-content-actions" aria-label="Event report and image actions">
+            <article class="coordinator-content-action">
+                <span class="coordinator-content-action-icon report-icon"><i class="fa-solid fa-file-lines"></i></span>
+                <div>
+                    <p>Event documentation</p>
+                    <h2>Write Event Report</h2>
+                    <small>Record highlights and outcomes for your events.</small>
+                </div>
+                <a class="coordinator-content-action-button" href="/event-reports">Open reports <i class="fa-solid fa-arrow-right"></i></a>
+            </article>
+            <article class="coordinator-content-action">
+                <span class="coordinator-content-action-icon upload-icon"><i class="fa-solid fa-images"></i></span>
+                <div>
+                    <p>Event media</p>
+                    <h2>Upload Images</h2>
+                    <small>Add photos that will be included in admin report downloads.</small>
+                </div>
+                <a class="coordinator-content-action-button" href="/event-photos?mode=upload">Upload photos <i class="fa-solid fa-arrow-right"></i></a>
+            </article>
+        </section>
+        <% } %>
+
         <section class="dashboard-stats" aria-label="Account summary">
+            <% if (isEventCoordinator) { %>
+            <div class="dashboard-stat">
+                <span class="dashboard-stat-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                <span><strong><%= coordinatorEvents.length %> events</strong><small>Managed by you</small></span>
+            </div>
+            <div class="dashboard-stat">
+                <span class="dashboard-stat-icon stat-coral"><i class="fa-solid fa-user-plus"></i></span>
+                <span><strong>Participants</strong><small>Register and view entries</small></span>
+            </div>
+            <div class="dashboard-stat">
+                <span class="dashboard-stat-icon stat-green"><i class="fa-solid fa-trophy"></i></span>
+                <span><strong>Winners</strong><small>Manage event results</small></span>
+            </div>
+            <% } else { %>
             <div class="dashboard-stat">
                 <span class="dashboard-stat-icon"><i class="fa-solid fa-id-card"></i></span>
                 <span><strong>Active</strong><small>Account status</small></span>
@@ -50,11 +159,11 @@
                 <span class="dashboard-stat-icon stat-green"><i class="fa-solid fa-calendar-check"></i></span>
                 <span><strong>4 events</strong><small>Coming soon</small></span>
             </div>
+            <% } %>
         </section>
 
         <section class="dashboard-grid">
-            <% if (isEventCoordinator) { %><div class="coordinator-overview-column"><% } %>
-            <article class="dashboard-card dashboard-profile-card">
+            <article class="dashboard-card dashboard-profile-card<%= isEventCoordinator ? ' coordinator-profile-card' : '' %>">
                 <div class="dashboard-card-heading">
                     <div class="dashboard-icon"><i class="fa-solid fa-user"></i></div>
                     <div>
@@ -102,8 +211,6 @@
                         <button class="dashboard-button participant-view-button" id="open-view-participants" type="button"><i class="fa-solid fa-list" aria-hidden="true"></i><span>Participants &amp; Winners</span></button>
                     </div>
                 </article>
-                </div>
-                <div class="coordinator-actions-column">
             <% } %>
 
             <% if (isEventCoordinator) { %>
@@ -127,6 +234,17 @@
                         </div> -->
                     </div>
                 </article>
+                <article class="dashboard-card dashboard-action-card<%= isEventCoordinator ? ' coordinator-explore-card' : '' %>">
+                    <div class="dashboard-card-heading">
+                        <div class="dashboard-icon dashboard-icon-coral"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></div>
+                        <div>
+                            <p class="dashboard-label">Event documentation</p>
+                            <h2>Write Event Report</h2>
+                        </div>
+                    </div>
+                    <p class="dashboard-action-copy">Record highlights and outcomes for an event you manage.</p>
+                    <a class="dashboard-button dashboard-button-outline" href="/event-reports"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Write Report</a>
+                </article>
             <% } %>
 
             <article class="dashboard-card dashboard-action-card">
@@ -140,8 +258,6 @@
                 <p class="dashboard-action-copy">Find festivals, browse destinations, and plan your next cultural experience.</p>
                 <a class="dashboard-button" href="/#upcoming-events">View upcoming events</a>
             </article>
-
-            <% if (isEventCoordinator) { %></div><% } %>
 
             <% if (user.role === 'student') { %>
                 <article class="dashboard-card dashboard-form-card" id="student-participation-form">
@@ -1196,50 +1312,563 @@
             }
         }
 
-        /* Coordinator layout: use the space beside the profile for event actions. */
+        /* Event coordinator sidebar workspace */
+        body.coordinator-dashboard-page {
+            display: grid;
+            grid-template-columns: 238px minmax(0, 1fr);
+        }
+        body.coordinator-dashboard-page > nav {
+            display: none;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar {
+            background: linear-gradient(180deg, #111d31 0%, #0b1424 100%);
+            border-right: 1px solid rgba(151, 174, 210, 0.14);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            grid-column: 1;
+            height: 100vh;
+            padding: 24px 16px 18px;
+            position: sticky;
+            top: 0;
+            width: 238px;
+            z-index: 30;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-brand {
+            align-items: center;
+            border-bottom: 1px solid rgba(151, 174, 210, 0.12);
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding: 0 8px 18px;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-logo {
+            align-items: center;
+            background: #f4b942;
+            border-radius: 12px;
+            color: #17233a;
+            display: flex;
+            height: 42px;
+            justify-content: center;
+            width: 42px;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-brand div,
+        body.coordinator-dashboard-page .coordinator-sidebar-profile div {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-brand strong,
+        body.coordinator-dashboard-page .coordinator-sidebar-profile strong {
+            color: #f5f8ff;
+            font-size: 0.86rem;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-brand small,
+        body.coordinator-dashboard-page .coordinator-sidebar-profile small {
+            color: #94a7c2;
+            margin-top: 3px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-nav {
+            display: grid;
+            gap: 7px;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link {
+            align-items: center;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 10px;
+            color: #b9c7dc;
+            cursor: pointer;
+            display: flex;
+            font: inherit;
+            font-size: 0.82rem;
+            gap: 11px;
+            min-height: 44px;
+            padding: 10px 12px;
+            text-decoration: none;
+            width: 100%;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link i {
+            color: #7fa2d6;
+            width: 18px;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link {
+            text-align: left;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link span {
+            min-width: 0;
+            text-align: left;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link:hover,
+        body.coordinator-dashboard-page .coordinator-sidebar-link.active {
+            background: rgba(244, 185, 66, 0.1);
+            border-color: rgba(244, 185, 66, 0.2);
+            color: #f4d58a;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-link.active i {
+            color: #f4b942;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-footer {
+            display: grid;
+            gap: 10px;
+            margin-top: auto;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-profile {
+            align-items: center;
+            border-top: 1px solid rgba(151, 174, 210, 0.12);
+            display: flex;
+            gap: 10px;
+            padding: 14px 8px 6px;
+        }
+        body.coordinator-dashboard-page .coordinator-sidebar-profile > span {
+            align-items: center;
+            background: #263b5b;
+            border-radius: 50%;
+            display: flex;
+            height: 34px;
+            justify-content: center;
+            width: 34px;
+        }
+        body.coordinator-dashboard-page .logout-link {
+            color: #d8a1aa;
+        }
+        body.coordinator-dashboard-page .dashboard-layout {
+            grid-column: 2;
+            margin: 0;
+            max-width: none;
+            min-width: 0;
+            width: 100%;
+        }
+        body.coordinator-dashboard-page .dashboard-stats,
+        body.coordinator-dashboard-page .dashboard-grid {
+            display: none;
+        }
+        body.coordinator-dashboard-page .coordinator-overview {
+            display: grid;
+            gap: 18px;
+            grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.7fr);
+        }
+        body.coordinator-dashboard-page .coordinator-stat-grid {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        body.coordinator-dashboard-page .coordinator-stat-card,
+        body.coordinator-dashboard-page .coordinator-chart-card {
+            background: rgba(20, 33, 55, 0.92);
+            border: 1px solid rgba(151, 174, 210, 0.18);
+            border-radius: 16px;
+            box-shadow: 0 14px 34px rgba(4, 10, 22, 0.18);
+        }
+        body.coordinator-dashboard-page .coordinator-stat-card {
+            align-items: center;
+            display: grid;
+            gap: 10px;
+            grid-template-columns: 44px minmax(0, 1fr);
+            min-height: 148px;
+            padding: 18px;
+            position: relative;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-card div {
+            display: flex;
+            flex-direction: column;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-card strong {
+            color: #f7faff;
+            font-size: 1.85rem;
+            line-height: 1;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-card small {
+            color: #aebed5;
+            margin-top: 7px;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-icon {
+            align-items: center;
+            background: rgba(244, 185, 66, 0.12);
+            border-radius: 12px;
+            color: #f4b942;
+            display: flex;
+            height: 44px;
+            justify-content: center;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-icon-mint {
+            background: rgba(109, 209, 181, 0.12);
+            color: #6dd1b5;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-icon-coral {
+            background: rgba(232, 93, 117, 0.12);
+            color: #e85d75;
+        }
+        body.coordinator-dashboard-page .coordinator-stat-trend {
+            bottom: 12px;
+            color: #788da9;
+            font-size: 0.68rem;
+            position: absolute;
+            right: 14px;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-card {
+            padding: 18px;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-heading {
+            align-items: flex-start;
+            border-bottom: 1px solid rgba(151, 174, 210, 0.12);
+            display: flex;
+            justify-content: space-between;
+            padding-bottom: 12px;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-heading h2 {
+            color: #f5f8ff;
+            font-size: 1rem;
+            margin: 0;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-heading > span {
+            color: #95a7c1;
+            font-size: 0.72rem;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-content {
+            align-items: center;
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            padding-top: 14px;
+        }
+        body.coordinator-dashboard-page .coordinator-pie-chart {
+            align-items: center;
+            background: conic-gradient(#6dd1b5 0 var(--pie-upcoming), #e85d75 var(--pie-upcoming) 360deg);
+            border-radius: 50%;
+            display: flex;
+            height: 112px;
+            justify-content: center;
+            position: relative;
+            width: 112px;
+        }
+        body.coordinator-dashboard-page .coordinator-pie-chart::after {
+            background: #142137;
+            border-radius: 50%;
+            content: "";
+            height: 66px;
+            position: absolute;
+            width: 66px;
+        }
+        body.coordinator-dashboard-page .coordinator-pie-chart div {
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            text-align: center;
+        }
+        body.coordinator-dashboard-page .coordinator-pie-chart strong {
+            color: #fff;
+            font-size: 1.25rem;
+        }
+        body.coordinator-dashboard-page .coordinator-pie-chart small {
+            color: #aebed5;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-legend {
+            display: grid;
+            gap: 8px;
+            min-width: 105px;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-legend p {
+            align-items: center;
+            display: grid;
+            gap: 7px;
+            grid-template-columns: 8px minmax(0, 1fr) auto;
+            margin: 0;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-legend strong {
+            color: #cbd6e8;
+            font-size: 0.75rem;
+        }
+        body.coordinator-dashboard-page .coordinator-chart-legend em {
+            color: #fff;
+            font-style: normal;
+            font-weight: 700;
+        }
+        body.coordinator-dashboard-page .legend-dot {
+            border-radius: 50%;
+            height: 8px;
+            width: 8px;
+        }
+        body.coordinator-dashboard-page .legend-upcoming { background: #6dd1b5; }
+        body.coordinator-dashboard-page .legend-completed { background: #e85d75; }
+        body.coordinator-dashboard-page .coordinator-content-actions {
+            display: grid;
+            gap: 18px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        body.coordinator-dashboard-page .coordinator-content-action {
+            align-items: center;
+            background: rgba(20, 33, 55, 0.92);
+            border: 1px solid rgba(151, 174, 210, 0.18);
+            border-radius: 16px;
+            box-shadow: 0 14px 34px rgba(4, 10, 22, 0.18);
+            display: grid;
+            gap: 14px;
+            grid-template-columns: 52px minmax(0, 1fr) auto;
+            min-height: 112px;
+            padding: 16px 18px;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action-icon {
+            align-items: center;
+            border-radius: 14px;
+            display: flex;
+            height: 52px;
+            justify-content: center;
+            width: 52px;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action-icon.report-icon {
+            background: rgba(232, 93, 117, 0.12);
+            color: #e85d75;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action-icon.upload-icon {
+            background: rgba(109, 209, 181, 0.12);
+            color: #6dd1b5;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action p {
+            color: #f4b942;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            margin: 0 0 4px;
+            text-transform: uppercase;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action h2 {
+            color: #f5f8ff;
+            font-size: 1rem;
+            margin: 0 0 4px;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action small {
+            color: #aebed5;
+            line-height: 1.4;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action-button {
+            align-items: center;
+            background: rgba(244, 185, 66, 0.1);
+            border: 1px solid rgba(244, 185, 66, 0.24);
+            border-radius: 10px;
+            color: #f4d58a;
+            display: inline-flex;
+            font-size: 0.78rem;
+            font-weight: 700;
+            gap: 8px;
+            justify-content: center;
+            min-height: 42px;
+            padding: 0 12px;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        body.coordinator-dashboard-page .coordinator-content-action-button:hover {
+            background: rgba(244, 185, 66, 0.16);
+            border-color: #f4b942;
+        }
+
+        /* Premium event coordinator workspace */
         body.coordinator-dashboard-page .dashboard-layout {
             display: grid;
-            gap: 20px;
+            gap: 22px;
             margin: 0 auto;
             max-width: 1440px;
-            padding: 28px clamp(16px, 3vw, 40px) 40px;
+            padding: 28px clamp(16px, 3vw, 40px) 48px;
         }
         body.coordinator-dashboard-page .dashboard-hero {
+            align-items: center;
+            border: 1px solid rgba(244, 185, 66, 0.22);
+            border-radius: 18px;
+            box-shadow: 0 18px 50px rgba(5, 12, 28, 0.22);
             margin: 0;
             min-width: 0;
-            padding: 24px 28px;
+            padding: 26px 30px;
         }
         body.coordinator-dashboard-page .dashboard-heading { min-width: 0; }
         body.coordinator-dashboard-page .dashboard-heading h1 { overflow-wrap: anywhere; }
         body.coordinator-dashboard-page .dashboard-hero-mark { flex-shrink: 0; }
-        body.coordinator-dashboard-page .dashboard-stats { margin: 0; }
-        body.coordinator-dashboard-page .dashboard-grid {
-            align-items: start;
-            gap: 16px;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        body.coordinator-dashboard-page .dashboard-stats {
+            gap: 14px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin: 0;
         }
-        body.coordinator-dashboard-page .coordinator-overview-column,
-        body.coordinator-dashboard-page .coordinator-actions-column {
-            display: grid;
-            gap: 16px;
+        body.coordinator-dashboard-page .dashboard-stat {
+            border: 1px solid rgba(113, 137, 178, 0.35);
+            border-radius: 14px;
             min-width: 0;
+            padding: 16px 18px;
+        }
+        body.coordinator-dashboard-page .dashboard-grid {
+            align-items: stretch;
+            gap: 20px;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+        }
+        body.coordinator-dashboard-page .dashboard-profile-card { grid-column: span 4; }
+        body.coordinator-dashboard-page .dashboard-participants-card { grid-column: span 4; }
+        body.coordinator-dashboard-page .dashboard-form-card { grid-column: span 4; }
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+            grid-column: span 6;
         }
         body.coordinator-dashboard-page .dashboard-grid .dashboard-card {
+            align-content: start;
+            border: 1px solid rgba(113, 137, 178, 0.38);
+            border-radius: 16px;
+            box-shadow: 0 14px 36px rgba(5, 12, 28, 0.18);
             grid-column: auto;
+            height: auto;
+            min-height: 0;
             min-width: 0;
-            padding: 20px 24px;
+            overflow: hidden;
+            padding: 20px 22px;
+        }
+        body.coordinator-dashboard-page .dashboard-profile-card,
+        body.coordinator-dashboard-page .dashboard-participants-card,
+        body.coordinator-dashboard-page .dashboard-form-card {
+            display: flex;
+            flex-direction: column;
+            min-height: 178px;
+        }
+        body.coordinator-dashboard-page .dashboard-profile-card .dashboard-details,
+        body.coordinator-dashboard-page .dashboard-participants-card .participant-card-actions,
+        body.coordinator-dashboard-page .dashboard-form-card .faculty-event-panel {
+            margin-top: auto;
+        }
+        body.coordinator-dashboard-page .dashboard-grid .dashboard-card {
+            background:
+                linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 46%),
+                #19283f;
+        }
+        body.coordinator-dashboard-page .dashboard-card-heading {
+            align-items: center;
+            border-bottom: 1px solid rgba(181, 196, 219, 0.12);
+            margin: 0 0 10px;
+            padding-bottom: 8px;
+        }
+        body.coordinator-dashboard-page .dashboard-card-heading h2 {
+            font-size: 1.08rem;
+            letter-spacing: -0.01em;
+        }
+        body.coordinator-dashboard-page .dashboard-profile-card {
+            border-top: 3px solid #f4b942 !important;
+        }
+        body.coordinator-dashboard-page .dashboard-participants-card {
+            border-top: 3px solid #6dd1b5 !important;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card {
+            border-top: 3px solid #9bbcf4 !important;
+        }
+        body.coordinator-dashboard-page .dashboard-action-card {
+            border-top: 3px solid #ef7d91 !important;
         }
         body.coordinator-dashboard-page .dashboard-card-heading { margin-bottom: 16px; }
-        body.coordinator-dashboard-page .dashboard-action-copy { min-height: 0; }
-        body.coordinator-dashboard-page .dashboard-grid .dashboard-button { margin-top: 12px; }
+        body.coordinator-dashboard-page .dashboard-action-copy { min-height: 0; line-height: 1.65; }
+        body.coordinator-dashboard-page .dashboard-grid .dashboard-button { margin-top: 14px; }
         body.coordinator-dashboard-page .faculty-event-panel { margin-top: 0; }
-        body.coordinator-dashboard-page .dashboard-details p { gap: 14px; padding: 10px 0; }
+        body.coordinator-dashboard-page .faculty-event-actions-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        body.coordinator-dashboard-page .faculty-event-actions-row .dashboard-button {
+            align-items: center;
+            border: 1px solid rgba(155, 188, 244, 0.32);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            min-height: 48px;
+            width: 100%;
+        }
+        body.coordinator-dashboard-page .dashboard-details {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        body.coordinator-dashboard-page .dashboard-details p {
+            align-items: center;
+            gap: 14px;
+            padding: 7px 0;
+        }
         body.coordinator-dashboard-page .dashboard-details strong { flex-shrink: 0; }
         body.coordinator-dashboard-page .dashboard-details span { min-width: 0; }
-        body.coordinator-dashboard-page .dashboard-events { margin: 0; padding: 22px 24px; }
-        body.coordinator-dashboard-page .dashboard-event-list {
+        body.coordinator-dashboard-page .participant-card-actions {
+            display: grid;
+            gap: 10px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin-top: 12px;
+        }
+        body.coordinator-dashboard-page .participant-card-actions .dashboard-button {
+            align-items: center;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            justify-content: center;
+            min-height: 42px;
+            margin: 0;
+            width: 100%;
+        }
+        body.coordinator-dashboard-page .participant-card-actions .dashboard-button {
+            gap: 7px;
+            line-height: 1.25;
+            padding: 9px 10px;
+            text-align: center;
+        }
+        body.coordinator-dashboard-page .dashboard-participants-card .dashboard-action-copy {
+            margin-bottom: 0;
+        }
+        body.coordinator-dashboard-page .participant-view-button {
+            background: #263d5c;
+            border-color: rgba(109, 209, 181, 0.28) !important;
+        }
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
             display: flex;
+            flex-direction: column;
+            min-height: 178px;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card,
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+            position: relative;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card .dashboard-card-heading,
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card .dashboard-card-heading {
+            display: grid;
+            grid-template-columns: 48px minmax(0, 1fr);
+            align-items: center;
+            column-gap: 14px;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card .dashboard-card-heading > div:last-child,
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card .dashboard-card-heading > div:last-child {
+            min-width: 0;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card .dashboard-action-copy,
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card .dashboard-action-copy {
+            max-width: 520px;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card .faculty-event-actions-row,
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card .dashboard-button {
+            margin-top: auto;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card {
+            border-top: 3px solid #9bbcf4 !important;
+        }
+        body.coordinator-dashboard-page .dashboard-form-card .faculty-event-actions-row {
+            align-self: stretch;
+        }
+        body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card .dashboard-button {
+            align-items: center;
+            border: 1px solid rgba(244, 185, 66, 0.3);
+            border-radius: 12px;
+            display: inline-flex;
+            justify-content: center;
+            min-height: 42px;
+            margin-top: auto;
+            width: 100%;
+        }
+        body.coordinator-dashboard-page .dashboard-events {
+            border: 1px solid rgba(113, 137, 178, 0.38);
+            border-radius: 16px;
+            box-shadow: 0 14px 36px rgba(5, 12, 28, 0.16);
+            margin: 0;
+            padding: 24px;
+        }
+        body.coordinator-dashboard-page .dashboard-event-list {
+            display: grid;
             gap: 16px;
+            grid-template-columns: repeat(3, minmax(260px, 1fr));
             max-height: none;
             overflow-x: auto;
             overflow-y: hidden;
@@ -1257,10 +1886,10 @@
             border-radius: 999px;
         }
         body.coordinator-dashboard-page .dashboard-event-card {
-            flex: 0 0 min(340px, 82vw);
+            flex: 0 0 auto;
+            grid-template-rows: auto 1fr;
         }
-        body.coordinator-dashboard-page .dashboard-event-card { grid-template-rows: auto 1fr; }
-        body.coordinator-dashboard-page .dashboard-event-visual { height: 180px; }
+        body.coordinator-dashboard-page .dashboard-event-visual { height: 190px; }
         body.coordinator-dashboard-page .dashboard-event-content {
             display: flex;
             flex-direction: column;
@@ -1271,37 +1900,221 @@
         }
         body.coordinator-dashboard-page .dashboard-event-content p { margin: 0; }
         body.coordinator-dashboard-page .dashboard-event-footer { margin-top: auto; padding-top: 4px; }
-        @media (max-width: 900px) {
-            body.coordinator-dashboard-page .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
-            body.coordinator-dashboard-page .coordinator-overview-column,
-            body.coordinator-dashboard-page .coordinator-actions-column {
-                align-items: start;
+        @media (max-width: 1050px) {
+            body.coordinator-dashboard-page {
+                grid-template-columns: 78px minmax(0, 1fr);
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar {
+                padding: 18px 10px 12px;
+                width: 78px;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-brand {
+                justify-content: center;
+                padding: 0 0 16px;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-brand div,
+            body.coordinator-dashboard-page .coordinator-sidebar-profile div,
+            body.coordinator-dashboard-page .coordinator-sidebar-link span {
+                display: none;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-link {
+                justify-content: center;
+                padding: 10px;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-link i {
+                width: auto;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-profile {
+                justify-content: center;
+                padding: 12px 0 6px;
+            }
+            body.coordinator-dashboard-page .dashboard-layout {
+                grid-column: 2;
+                margin: 0;
+                width: 100%;
+            }
+            body.coordinator-dashboard-page .coordinator-overview {
+                grid-template-columns: minmax(0, 1fr) 260px;
+            }
+        }
+        @media (min-width: 701px) and (max-width: 1050px) {
+            body.coordinator-dashboard-page .dashboard-layout {
+                box-sizing: border-box;
+                grid-column: 2;
+                margin: 0 !important;
+                min-width: 0;
+                overflow-x: hidden;
+                position: relative;
+                width: 100% !important;
+                z-index: 1;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar {
+                padding: 18px 10px 12px !important;
+                width: 78px !important;
+                z-index: 100 !important;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-brand,
+            body.coordinator-dashboard-page .coordinator-sidebar-profile {
+                justify-content: center;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-brand div,
+            body.coordinator-dashboard-page .coordinator-sidebar-profile div,
+            body.coordinator-dashboard-page .coordinator-sidebar-link span {
+                display: none !important;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-link {
+                justify-content: center;
+            }
+            body.coordinator-dashboard-page .coordinator-overview {
+                grid-template-columns: minmax(0, 1fr) 220px;
+            }
+            body.coordinator-dashboard-page .coordinator-stat-grid {
+                gap: 8px;
+            }
+            body.coordinator-dashboard-page .coordinator-stat-card {
+                grid-template-columns: 38px minmax(0, 1fr);
+                padding: 14px 12px;
+            }
+            body.coordinator-dashboard-page .coordinator-stat-icon {
+                height: 38px;
+                width: 38px;
+            }
+            body.coordinator-dashboard-page .coordinator-stat-card strong {
+                font-size: 1.55rem;
+            }
+            body.coordinator-dashboard-page .coordinator-content-actions {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+        @media (max-width: 700px) {
+            body.coordinator-dashboard-page {
+                display: block;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar {
+                border-right: 0;
+                border-top: 1px solid rgba(151, 174, 210, 0.16);
+                bottom: 0;
+                flex-direction: row;
+                height: 64px;
+                left: 0;
+                padding: 7px 8px;
+                right: 0;
+                top: auto;
+                width: 100%;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-brand,
+            body.coordinator-dashboard-page .coordinator-sidebar-footer {
+                display: none;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-nav {
+                align-items: center;
+                display: grid;
+                gap: 4px;
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+                width: 100%;
+            }
+            body.coordinator-dashboard-page .coordinator-sidebar-link {
+                min-height: 48px;
+                padding: 8px;
+            }
+            body.coordinator-dashboard-page .dashboard-layout {
+                box-sizing: border-box;
+                margin-left: 0 !important;
+                padding-bottom: 84px;
+                width: 100% !important;
+            }
+            body.coordinator-dashboard-page .dashboard-heading {
+                max-width: 100%;
+            }
+            body.coordinator-dashboard-page .coordinator-overview {
+                grid-template-columns: minmax(0, 1fr);
+            }
+            body.coordinator-dashboard-page .coordinator-stat-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            body.coordinator-dashboard-page .coordinator-content-actions {
+                grid-template-columns: minmax(0, 1fr);
+            }
+            body.coordinator-dashboard-page .coordinator-content-action {
+                grid-template-columns: 48px minmax(0, 1fr);
+            }
+            body.coordinator-dashboard-page .coordinator-content-action-button {
+                grid-column: 1 / -1;
+                width: 100%;
+            }
+        }
+        @media (min-width: 1051px) and (max-width: 1440px) {
+            body.coordinator-dashboard-page .dashboard-layout {
+                gap: 18px;
+                padding: 24px clamp(18px, 2.2vw, 32px) 40px;
+            }
+            body.coordinator-dashboard-page .dashboard-hero { padding: 22px 24px; }
+            body.coordinator-dashboard-page .dashboard-grid {
+                gap: 16px;
+                grid-template-columns: repeat(12, minmax(0, 1fr));
+            }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-form-card {
+                grid-column: span 4;
+            }
+            body.coordinator-dashboard-page .dashboard-grid .dashboard-card {
+                min-height: 186px;
+                padding: 18px 20px;
+            }
+            body.coordinator-dashboard-page .dashboard-card-heading {
+                margin-bottom: 8px;
+                padding-bottom: 8px;
+            }
+            body.coordinator-dashboard-page .dashboard-action-copy {
+                font-size: 0.82rem;
+                line-height: 1.55;
+            }
+            body.coordinator-dashboard-page .participant-card-actions {
+                gap: 8px;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
-            body.coordinator-dashboard-page .dashboard-details {
-                display: grid;
-                column-gap: 24px;
-                grid-template-columns: minmax(0, 1fr);
+            body.coordinator-dashboard-page .participant-card-actions .dashboard-button {
+                font-size: 0.76rem;
+                min-height: 44px;
+                padding: 8px;
             }
-            body.coordinator-dashboard-page .dashboard-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+                grid-column: span 6;
+                min-height: 178px;
+            }
+            body.coordinator-dashboard-page .dashboard-event-list {
+                grid-template-columns: repeat(3, minmax(220px, 1fr));
+            }
         }
-        @media (max-width: 600px) {
+        @media (max-width: 1050px) {
+            body.coordinator-dashboard-page .dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card { grid-column: span 1; }
+            body.coordinator-dashboard-page .dashboard-form-card { grid-column: 1 / -1; }
+            body.coordinator-dashboard-page .participant-card-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            body.coordinator-dashboard-page .dashboard-event-list { grid-template-columns: repeat(2, minmax(260px, 1fr)); }
+        }
+        @media (max-width: 700px) {
             body.coordinator-dashboard-page .dashboard-layout { gap: 16px; padding: 20px 16px 32px; }
             body.coordinator-dashboard-page .dashboard-hero { padding: 20px; }
-            body.coordinator-dashboard-page .dashboard-event-list {
-                padding-bottom: 14px;
+            body.coordinator-dashboard-page .dashboard-stats { grid-template-columns: minmax(0, 1fr); }
+            body.coordinator-dashboard-page .dashboard-stat { padding: 14px 16px; }
+            body.coordinator-dashboard-page .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-form-card,
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card,
+            body.coordinator-dashboard-page .participant-card-actions {
+                grid-column: 1 / -1;
             }
-            body.coordinator-dashboard-page .dashboard-grid {
+            body.coordinator-dashboard-page .participant-card-actions {
                 grid-template-columns: minmax(0, 1fr);
-
             }
-            body.coordinator-dashboard-page .dashboard-stats { gap: 10px; grid-template-columns: minmax(0, 1fr); }
-            body.coordinator-dashboard-page .dashboard-stat { padding: 12px 16px; }
-            body.coordinator-dashboard-page .dashboard-details { grid-template-columns: minmax(0, 1fr); }
-            body.coordinator-dashboard-page .coordinator-overview-column,
-            body.coordinator-dashboard-page .coordinator-actions-column { grid-template-columns: minmax(0, 1fr); }
             body.coordinator-dashboard-page .dashboard-grid .dashboard-card,
             body.coordinator-dashboard-page .dashboard-events { padding: 20px; }
+            body.coordinator-dashboard-page .dashboard-event-list { grid-template-columns: minmax(260px, 82vw); }
             body.coordinator-dashboard-page .dashboard-section-heading { gap: 14px; }
             body.coordinator-dashboard-page .dashboard-event-visual { height: 180px; }
         }
@@ -1343,6 +2156,48 @@
         .participant-card-actions .dashboard-button i { flex-shrink: 0; }
         @media (max-width: 400px) { .participant-card-actions .dashboard-button { font-size: .78rem; gap: 6px; padding: 10px 6px; } }
         body.coordinator-dashboard-page .participant-card-actions .dashboard-button { margin-top: 0; }
+
+        /* Final coordinator-only grid override: prevent inherited dashboard rules
+           from squeezing the cards at laptop and tablet widths. */
+        @media (min-width: 1051px) {
+            body.coordinator-dashboard-page .dashboard-grid {
+                grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+            }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-form-card {
+                grid-column: span 2 !important;
+            }
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+                grid-column: span 3 !important;
+            }
+        }
+        @media (min-width: 701px) and (max-width: 1050px) {
+            body.coordinator-dashboard-page .dashboard-grid {
+                align-items: stretch;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-form-card,
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+                grid-column: span 1 !important;
+            }
+            body.coordinator-dashboard-page .dashboard-grid .dashboard-card {
+                min-height: 174px;
+            }
+        }
+        @media (max-width: 700px) {
+            body.coordinator-dashboard-page .dashboard-grid {
+                grid-template-columns: minmax(0, 1fr) !important;
+            }
+            body.coordinator-dashboard-page .dashboard-profile-card,
+            body.coordinator-dashboard-page .dashboard-participants-card,
+            body.coordinator-dashboard-page .dashboard-form-card,
+            body.coordinator-dashboard-page .dashboard-grid > .dashboard-action-card {
+                grid-column: 1 / -1 !important;
+            }
+        }
         .participant-list-dialog { width: min(1040px, calc(100% - 32px)); }
         #event-winners-form { border: 1px solid #405574; border-radius: 14px; padding: 20px; margin: 20px 0; }
         #event-winners-form[hidden] { display: none; }

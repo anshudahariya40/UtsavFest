@@ -160,7 +160,7 @@
                     </div>
                     <section class="event-report-package" aria-label="Download contents">
                         <div class="event-report-package-heading"><h3>Included in your download</h3><span>ZIP archive</span></div>
-                        <div class="event-report-package-item"><span class="event-report-file-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span><div><strong>Coordinator's report</strong><small>The written event report in a text file</small></div><span class="event-report-file-type">TXT</span></div>
+                        <div class="event-report-package-item"><span class="event-report-file-icon"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i></span><div><strong>Coordinator's report</strong><small>The formatted event report and winners</small></div><span class="event-report-file-type">PDF</span></div>
                         <div class="event-report-package-item"><span class="event-report-file-icon event-report-photo-icon"><i class="fa-solid fa-images" aria-hidden="true"></i></span><div><strong>Event photos</strong><small>All photos uploaded for the selected event</small></div><span class="event-report-file-type">PHOTOS</span></div>
                     </section>
                     <div class="event-report-notice"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><p id="event-report-download-status" role="status" aria-live="polite">Select a fest and event to download the ZIP.</p></div>
@@ -678,7 +678,7 @@
                 });
                 event.addEventListener('change', () => {
                     button.disabled = !event.value;
-                    status.textContent = event.value ? "The ZIP includes report.txt and this event's uploaded photos. A written report is required." : 'Select an event to download the ZIP.';
+                    status.textContent = event.value ? "The ZIP includes a formatted PDF report and this event's uploaded photos. A written report is required." : 'Select an event to download the ZIP.';
                 });
                 document.getElementById('event-report-download-form').addEventListener('submit', async submit => {
                     submit.preventDefault();
@@ -703,7 +703,9 @@
                         setTimeout(() => URL.revokeObjectURL(url), 60000);
                         status.textContent = 'Download started. If no photos were uploaded, the ZIP includes the report and a note.';
                     } catch (error) {
-                        status.textContent = error.message || 'Unable to download. Please try again.';
+                        status.textContent = error instanceof TypeError
+                            ? 'Connection interrupted while preparing the download. Please try again.'
+                            : (error.message || 'Unable to download. Please try again.');
                     } finally {
                         downloading = false;
                         fest.disabled = false;

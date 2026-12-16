@@ -2,7 +2,69 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ejs = require('ejs');
 const archiver = require('archiver');
+const PDFDocument = require('pdfkit');
 const { createEventContentStore } = require('../Model/event-content');
+const reportPdfCache = new Map();
+const REPORT_PDF_CACHE_LIMIT = 50;
+
+function createReportPdf({ report, event, winners }) {
+    return new Promise((resolve, reject) => {
+        const safeReport = report || {};
+        const safeEvent = event || {};
+        const safeWinners = Array.isArray(winners) ? winners : [];
+        const title = String(safeReport.title || 'Event Report').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+        const eventName = String(safeEvent.name || 'Event').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+        try {
+            const document = new PDFDocument({
+                size: 'A4',
+                margin: 48,
+                info: { Title: title, Author: 'UtsavFest', Subject: eventName }
+            });
+            const chunks = [];
+            document.on('data', chunk => chunks.push(chunk));
+            document.on('end', () => resolve(Buffer.concat(chunks)));
+            document.on('error', reject);
+
+            document.rect(0, 0, document.page.width, 96).fill('#17233C');
+            document.fillColor('#F4B942').font('Helvetica-Bold').fontSize(11).text('UTSAVFEST EVENT REPORT', 48, 28);
+            document.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(22).text(title, 48, 52, { width: document.page.width - 96 });
+
+            document.moveDown(2);
+            document.fillColor('#17233C').font('Helvetica-Bold').fontSize(10).text('EVENT DETAILS');
+            document.moveDown(0.5);
+            document.fillColor('#475569').font('Helvetica').fontSize(10);
+            document.text(`Fest: ${String(safeEvent.festName || 'Other events')}`);
+            document.text(`Event: ${eventName}`);
+            document.text(`Updated: ${safeReport.updatedAt ? new Date(safeReport.updatedAt).toLocaleString() : 'Not available'}`);
+
+            document.moveDown();
+            document.fillColor('#17233C').font('Helvetica-Bold').fontSize(12).text('Event report');
+            document.moveDown(0.35);
+            document.fillColor('#334155').font('Helvetica').fontSize(10.5).text(String(safeReport.body || 'No report content provided.'), {
+                width: document.page.width - 96,
+                lineGap: 4
+            });
+
+            document.moveDown();
+            document.fillColor('#17233C').font('Helvetica-Bold').fontSize(12).text('Event winners');
+            document.moveDown(0.35);
+            document.fillColor('#334155').font('Helvetica').fontSize(10.5);
+            if (safeWinners.length) {
+                [...safeWinners].sort((left, right) => Number(left.rank) - Number(right.rank)).forEach(winner => {
+                    const rank = winner.rank === 1 ? '1st' : winner.rank === 2 ? '2nd' : '3rd';
+                    const enrollment = winner.enrollmentNumber ? ` (${String(winner.enrollmentNumber)})` : '';
+                    const college = winner.collegeName ? ` - ${String(winner.collegeName)}` : '';
+                    document.text(`${rank} place: ${String(winner.studentName || 'Participant')}${enrollment}${college}`);
+                });
+            } else {
+                document.text('Winners have not been announced yet.');
+            }
+            document.end();
+        } catch (error) {
+            reject(error);
+        }
+    });
+}
 
 function createEventContentHandler({ getEvents, isCoordinator, isAdmin, validSession, allowedOrigin, getParticipants = async () => [], store = createEventContentStore() }) {
     const viewFolder = path.join(__dirname, '..', 'View');
@@ -31,7 +93,9 @@ function createEventContentHandler({ getEvents, isCoordinator, isAdmin, validSes
         async handle(request, response, user, url) {
             const route = url.pathname;
             if (route === '/event-content.js' || route === '/event-content.css') {
-                if (request.method !== 'GET') return send(response, 405, { message: 'Method not allowed.' });
+                if (request.method !== 'GET') {
+                    return send(response, 405, { message: 'Method not allowed.' });
+                }
                 response.writeHead(200, { 'Content-Type': route.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'text/css; charset=utf-8', 'Cache-Control': 'no-cache' });
                 return response.end(fs.readFileSync(path.join(viewFolder, route.slice(1))));
             }
@@ -44,7 +108,9 @@ function createEventContentHandler({ getEvents, isCoordinator, isAdmin, validSes
             }
             const owns = event => Boolean(isCoordinator(user) && event.createdBy && [user.id, user.email].filter(Boolean).includes(event.createdBy));
             if (isPage) {
-                if (request.method !== 'GET') return send(response, 405, { message: 'Method not allowed.' });
+                if (request.method !== 'GET') {
+                    return send(response, 405, { message: 'Method not allowed.' });
+                }
                 const reports = route === '/event-reports';
                 if (reports && !isCoordinator(user) && !isAdmin(user)) return send(response, 403, { message: 'Only coordinators and administrators can access event reports.' });
                 const uploading = !reports && url.searchParams.get('mode') === 'upload';
@@ -96,29 +162,54 @@ function createEventContentHandler({ getEvents, isCoordinator, isAdmin, validSes
                 if (!title || title.length > 150 || !body || body.length > 30000) return send(response, 400, { message: 'Enter a title (up to 150 characters) and a report (up to 30,000 characters).' });
                 return send(response, 200, { success: true, report: await store.saveReport(event.id, user.id || user.email, { title, body }) });
             }
-            if (request.method !== 'GET') return send(response, 405, { message: 'Method not allowed.' });
+            if (request.method !== 'GET' && !(request.method === 'DELETE' && route === '/event-content/report')) {
+                return send(response, 405, { message: 'Method not allowed.' });
+            }
             if (route === '/event-content/report.zip') {
                 if (!isAdmin(user)) return send(response, 403, { message: 'Only administrators can download event report packages.' });
                 const report = await store.getReport(event.id);
                 if (!report) return send(response, 404, { message: 'The coordinator has not written a report for this event yet.' });
                 const photos = await store.listPhotos(event.id);
-                const entries = await Promise.all(photos.map(photo => store.getPhoto(event.id, photo.id)));
-                await Promise.all(entries.map(photo => fs.promises.access(photo.file)));
                 const winners = await store.getWinners(event.id);
+                const entries = (await Promise.all(photos.map(photo => store.getPhoto(event.id, photo.id))))
+                    .filter(entry => entry && fs.existsSync(entry.file));
+                const winnerKey = winners.map(winner => `${winner.rank}:${winner.participantId}:${winner.studentName}`).sort().join('|');
+                const reportPdfKey = `${event.id}:${report.updatedAt || ''}:${winnerKey}`;
+                let reportPdf = reportPdfCache.get(reportPdfKey);
+                if (!reportPdf) {
+                    try {
+                        reportPdf = await createReportPdf({ report, event, winners });
+                    } catch (error) {
+                        console.error('PDF report generation failed:', error);
+                        return send(response, 500, { message: `PDF report generation failed: ${error.message || 'Unknown PDFKit error'}` });
+                    }
+                    reportPdfCache.set(reportPdfKey, reportPdf);
+                    if (reportPdfCache.size > REPORT_PDF_CACHE_LIMIT) {
+                        reportPdfCache.delete(reportPdfCache.keys().next().value);
+                    }
+                }
+                const reportPdfName = `${String(event.name).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'event'}-report.pdf`;
                 const filename = `${String(event.name).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || 'event'}-report.zip`;
                 response.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': `attachment; filename="${filename}"` });
                 const archive = archiver('zip', { store: true });
                 archive.on('error', () => response.destroy()); archive.on('warning', () => response.destroy());
                 response.on('close', () => archive.abort()); archive.pipe(response);
-                const winnerText = winners.length ? winners.map(winner => `${winner.rank}. ${winner.studentName}${winner.enrollmentNumber ? ` (${winner.enrollmentNumber})` : ''}${winner.collegeName ? ` - ${winner.collegeName}` : ''}`).join('\n') : 'Winners have not been announced yet.';
-                const text = `${report.title}\n\nFest: ${event.festName || 'Other events'}\nEvent: ${event.name}\nUpdated: ${report.updatedAt}\n\n${report.body}\n\nEvent winners\n${winnerText}\n`;
-                archive.append(text, { name: 'report.txt' });
+                archive.append(reportPdf, { name: reportPdfName });
                 entries.forEach((photo, index) => archive.file(photo.file, { name: `photos/${index + 1}-${photo.name.replace(/[^a-zA-Z0-9._-]/g, '_')}` }));
                 if (!entries.length) archive.append('No photos have been uploaded for this event.\n', { name: 'photos/README.txt' });
                 await archive.finalize(); return;
             }
             if (route === '/event-content/report') {
                 if (!owns(event) && !isAdmin(user)) return send(response, 403, { message: 'You cannot view this event report.' });
+                if (request.method === 'DELETE') {
+                    if (!owns(event)) return send(response, 403, { message: 'You can only delete reports for your own events.' });
+                    await store.deleteReport(event.id);
+                    for (const key of reportPdfCache.keys()) {
+                        if (key.startsWith(`${event.id}:`)) reportPdfCache.delete(key);
+                    }
+                    return send(response, 200, { success: true, report: null });
+                }
+                if (request.method !== 'GET') return send(response, 405, { message: 'Method not allowed.' });
                 return send(response, 200, { report: await store.getReport(event.id), winners: await store.getWinners(event.id) });
             }
             if (route === '/event-content/photos') return send(response, 200, { photos: await store.listPhotos(event.id) });

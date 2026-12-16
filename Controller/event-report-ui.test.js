@@ -63,7 +63,10 @@ test('admin selects fest and event, downloads ZIP, and sees missing-report feedb
         const download = await downloaded;
         assert.equal(download.suggestedFilename(), 'Music-report.zip');
         const zip = await JSZip.loadAsync(await fs.readFile(await download.path()));
-        assert.match(await zip.file('report.txt').async('string'), /Students performed/);
+        const reportPdfEntry = zip.file(/-report\.pdf$/)[0];
+        assert.ok(reportPdfEntry);
+        const reportPdf = await reportPdfEntry.async('nodebuffer');
+        assert.equal(reportPdf.subarray(0, 4).toString('ascii'), '%PDF');
         await page.waitForFunction(() => !document.getElementById('event-report-download-button').disabled);
         await fest.selectOption('Other Fest');
         assert.equal(await button.isDisabled(), true);

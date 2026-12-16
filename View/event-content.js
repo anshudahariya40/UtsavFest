@@ -68,6 +68,7 @@
                 document.getElementById('report-title').readOnly = !editable;
                 document.getElementById('report-body').readOnly = !editable;
                 document.getElementById('report-save').hidden = !editable;
+                document.getElementById('report-delete').hidden = !editable || !report;
                 document.getElementById('report-heading').textContent = editable ? 'Write your report' : 'Event report';
                 savedLabel(report); updateLength();
                 document.getElementById('report-panel').hidden = false;
@@ -142,6 +143,28 @@
             try { const { report } = await post('report', { title: title.value, body: body.value }); dirty = false; savedLabel(report); notice('Report saved successfully. You can return here to update it.'); }
             catch (error) { notice(error.message, true); }
             finally { lock(false); title.readOnly = false; body.readOnly = false; }
+        });
+    }
+    const deleteReportButton = document.getElementById('report-delete');
+    if (deleteReportButton) {
+        deleteReportButton.addEventListener('click', async () => {
+            if (busy || !selectedEvent || !window.confirm('Delete this event report? This cannot be undone.')) return;
+            lock(true);
+            notice('Deleting report…');
+            try {
+                await api(endpoint('report'), { method: 'DELETE' });
+                document.getElementById('report-title').value = '';
+                document.getElementById('report-body').value = '';
+                deleteReportButton.hidden = true;
+                dirty = false;
+                updateLength();
+                savedLabel(null);
+                notice('Report deleted successfully.');
+            } catch (error) {
+                notice(error.message, true);
+            } finally {
+                lock(false);
+            }
         });
     }
     window.addEventListener('beforeunload', event => { if (dirty || busy) { event.preventDefault(); event.returnValue = ''; } });
